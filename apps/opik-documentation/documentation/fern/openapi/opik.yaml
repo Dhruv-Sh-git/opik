@@ -40,8 +40,8 @@ tags:
   description: Internal auto-first-run rollout enrollment
 - name: System analytics queries
   description: Internal endpoints to run free-form analytics SQL
-- name: Dashboard saved queries
-  description: Internal endpoints for the queries Ollie chart widgets run
+- name: System dashboard saved queries
+  description: Internal endpoints for the queries Ollie chart and view widgets run
 - name: Topics
   description: Internal topics operations
 - name: System usage
@@ -68,6 +68,8 @@ tags:
   description: Automation rule evaluators resource
 - name: Chat Completions
   description: Chat Completions related resources
+- name: Dashboard saved queries
+  description: Saved queries Ollie chart and view widgets run
 - name: Dashboards
   description: Workspace Dashboard resources
 - name: Datasets
@@ -448,10 +450,11 @@ paths:
   /v1/internal/dashboard-saved-queries:
     post:
       tags:
-      - Dashboard saved queries
+      - System dashboard saved queries
       summary: Save a chart query
-      description: Saves the query of an Ollie chart so a dashboard widget can reference
-        it by id.
+      description: "Saves the query of an Ollie chart so a dashboard widget can reference\
+        \ it by id. The SQL is checked as a widget run would check it, and rejected\
+        \ with 400 if a run would reject it."
       operationId: createDashboardSavedQuery
       requestBody:
         content:
@@ -472,18 +475,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardSavedQuery"
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
         "422":
           description: Unprocessable Content
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorMessage"
+        "429":
+          description: Too many queries running in ClickHouse; retry after the Retry-After
+            delay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
         "501":
           description: Ollie or Custom Charts is not enabled for this workspace
+        "503":
+          description: The query could not be checked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
   /v1/internal/dashboard-saved-queries/{id}:
     get:
       tags:
-      - Dashboard saved queries
+      - System dashboard saved queries
       summary: Get a chart query
       description: Gets a dashboard saved query by id.
       operationId: getDashboardSavedQuery
@@ -2800,6 +2822,114 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatCompletionResponse"
+  /v1/private/dashboard-saved-queries/{id}:
+    get:
+      tags:
+      - Dashboard saved queries
+      summary: Get a chart query
+      description: "Gets a saved chart query of the caller's workspace by id, its\
+        \ SQL as saved, placeholders included. Returns 501 when Custom Charts or its\
+        \ public endpoints are not enabled."
+      operationId: getDashboardQuery
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Dashboard saved query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSavedQuery"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "429":
+          description: Too many requests; retry after the RateLimit-Reset delay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "501":
+          description: Custom Charts or its public endpoints are not enabled
+  /v1/private/dashboard-saved-queries:
+    post:
+      tags:
+      - Dashboard saved queries
+      summary: Save a chart query
+      description: "Saves the SQL of a chart so an ollie_chart dashboard widget or\
+        \ a view input can reference it by id and run it over the dashboard's date\
+        \ range, through the {{window_start}} and {{window_end}} placeholders. The\
+        \ SQL is checked as a widget run would check it, and rejected with 400 if\
+        \ a run would reject it. Returns 501 when Custom Charts or its public endpoints\
+        \ are not enabled."
+      operationId: saveDashboardQuery
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardSavedQuery"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              required: true
+              style: simple
+              schema:
+                type: string
+              example: "${basePath}/v1/private/dashboard-saved-queries/{id}"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSavedQuery"
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "429":
+          description: "Too many analytics queries, retry after the RateLimit-Reset\
+            \ delay; or too many running in the workspace, retry after the Retry-After\
+            \ delay"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "501":
+          description: Custom Charts or its public endpoints are not enabled
+        "503":
+          description: The query could not be checked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
   /v1/private/dashboards:
     get:
       tags:
@@ -23040,6 +23170,7 @@ components:
           - alias_target_unpriced
           - name_normalized
           - provider_unpriced
+          - alias_target_needs_provider
           - shadows_builtin
           - no_base
           - priced_per_unit

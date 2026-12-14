@@ -25,6 +25,7 @@ export const ProblemCode = {
     AliasTargetUnpriced: "alias_target_unpriced",
     NameNormalized: "name_normalized",
     ProviderUnpriced: "provider_unpriced",
+    AliasTargetNeedsProvider: "alias_target_needs_provider",
     ShadowsBuiltin: "shadows_builtin",
     NoBase: "no_base",
     PricedPerUnit: "priced_per_unit",

@@ -30,6 +30,7 @@ export const ProblemCode: core.serialization.Schema<serializers.ProblemCode.Raw,
         "alias_target_unpriced",
         "name_normalized",
         "provider_unpriced",
+        "alias_target_needs_provider",
         "shadows_builtin",
         "no_base",
         "priced_per_unit",
@@ -62,6 +63,7 @@ export declare namespace ProblemCode {
         | "alias_target_unpriced"
         | "name_normalized"
         | "provider_unpriced"
+        | "alias_target_needs_provider"
         | "shadows_builtin"
         | "no_base"
         | "priced_per_unit"
